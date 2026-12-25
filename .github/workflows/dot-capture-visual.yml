@@ -1,0 +1,29 @@
+name: Capture TankOS visual baselines (temporary)
+on:
+  push:
+    branches: [dot/tankos-visual-baseline-capture-20261225]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    env:
+      CI: "true"
+      TANKOS_VISUAL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright test tests/e2e/visual.spec.js --update-snapshots --trace off
+      - run: npx playwright test --trace off
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tankos-reviewed-baseline-candidates
+          path: |
+            tests/__screenshots__/
+            test-results/
+          retention-days: 7
