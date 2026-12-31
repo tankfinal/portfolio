@@ -1191,7 +1191,7 @@
     <a class="mb-item" href="classic/" data-i18n="mb.classic">經典版</a>
   </div>
   <div class="mb-r">
-    <span class="mb-ver">v3.0.1</span>
+    <span class="mb-ver">v3.0.2</span>
     <a class="mb-priv" href="https://portfolio-private.xarenvich.com/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#g-lock"/></svg><span data-i18n="mb.private">私人版</span></a>
     <button class="mb-spot" id="btnSpot" type="button" data-i18n-title="os.spot.btn"><svg><use href="#g-search"/></svg></button>
     <div class="lang"><button id="btnZh" type="button">中</button><button id="btnEn" type="button">EN</button></div>
@@ -1888,7 +1888,10 @@
     if (a.url) {
       var frame = el.querySelector("iframe");
       frame.title = t(a.k + ".t");
-      frame.addEventListener("load", function(){ frame.classList.add("ready"); });
+      frame.addEventListener("load", function(){
+        frame.classList.add("ready");
+        if (id === "nightmarket") notifyNightmarket(el);
+      });
     }
     if (id === "contact") {
       el.querySelector(".mail").setAttribute("href", "mailto:" + MAIL);
@@ -2037,11 +2040,29 @@
     if (b) b.classList.toggle("run", on);
   }
 
+  // An iframe's document.hidden does not change when its TankOS window is minimized.
+  // Only the nightmarket iframe needs this message; target its exact origin, never "*".
+  var NIGHTMARKET_ORIGIN = new URL(APPS.nightmarket.url).origin;
+  function notifyNightmarket(el){
+    var frame = el.querySelector("iframe");
+    if (frame && frame.contentWindow) frame.contentWindow.postMessage({
+      type:"tankos:nightmarket-visibility", visible:!el.classList.contains("minimized")
+    }, NIGHTMARKET_ORIGIN);
+  }
+  // The game may become ready after the iframe load; accept its request only from the current frame.
+  window.addEventListener("message", function(e){
+    var w = wins.nightmarket, frame = w && w.el.querySelector("iframe");
+    if (!frame || e.origin !== NIGHTMARKET_ORIGIN || e.source !== frame.contentWindow ||
+        !e.data || e.data.type !== "tankos:nightmarket-ready") return;
+    notifyNightmarket(w.el);
+  });
+
   function open(id){
     if (!APPS[id]) return;
     if (APPS[id].link) { window.open(APPS[id].link, "_blank", "noopener"); return; }
     if (wins[id]) {
       wins[id].el.classList.remove("minimized");
+      if (id === "nightmarket") notifyNightmarket(wins[id].el);
       focused = null;
       focus(id);
       return;
@@ -2082,6 +2103,7 @@
     el.style.setProperty("--dx", (d.left + d.width / 2 - r.left - r.width / 2) + "px");
     el.style.setProperty("--dy", (d.top + d.height / 2 - r.top - r.height / 2) + "px");
     el.classList.add("minimized");
+    if (id === "nightmarket") notifyNightmarket(el);
     if (focused === id) focusTop();
   }
 
